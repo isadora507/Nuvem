@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nuvem com Letras Caindo - Efeito de Colisão</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: #000000;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Arial', sans-serif;
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+            background-color: #000000;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="meuCanvas"></canvas>
+
+    <script>
+        // Pegar o canvas
+        const canvas = document.getElementById('meuCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Variáveis
+        let largura, altura;
+        let nuvemX, nuvemY, nuvemLargura, nuvemAltura;
+        let linhaY;
+        let letras = [];
+        let particulas = [];
+        let ultimoTempoLetra = 0;
+        
+        // Configurações
+        const letrasPorSegundo = 12;
+        const maxLetras = 200;
+        
+        // Caracteres que vão cair
+        const caracteres = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+
+        // Função para redimensionar
+        function redimensionar() {
+            largura = window.innerWidth;
+            altura = window.innerHeight;
+            canvas.width = largura;
+            canvas.height = altura;
+            
+            // Tamanho da nuvem
+            nuvemLargura = Math.min(300, largura * 0.6);
+            nuvemAltura = nuvemLargura * 0.45;
+            nuvemX = (largura - nuvemLargura) / 2;
+            nuvemY = 60;
+            linhaY = altura - 80;
+        }
+
+        // Função para desenhar a nuvem
+        function desenharNuvem() {
+            const centroX = nuvemX + nuvemLargura / 2;
+            const centroY = nuvemY + nuvemAltura / 2;
+            const raioX = nuvemLargura / 2;
+            const raioY = nuvemAltura / 2;
+            
+            // Sombra para efeito fosco
+            ctx.shadowColor = 'rgba(255, 255, 255, 0.3)';
+            ctx.shadowBlur = 15;
+            
+            // Desenhar vários círculos para formar a nuvem
+            ctx.fillStyle = '#ffffff';
+            
+            // Círculo central
+            ctx.beginPath();
+            ctx.ellipse(centroX, centroY, raioX * 0.7, raioY * 0.8, 0, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Círculo esquerdo
+            ctx.beginPath();
+            ctx.ellipse(centroX - raioX * 0.5, centroY + raioY * 0.2, raioX * 0.5, raioY * 0.6, 0, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Círculo direito
+            ctx.beginPath();
+            ctx.ellipse(centroX + raioX * 0.5, centroY + raioY * 0.2, raioX * 0.5, raioY * 0.6, 0, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Círculo superior esquerdo
+            ctx.beginPath();
+            ctx.ellipse(centroX - raioX * 0.3, centroY - raioY * 0.2, raioX * 0.45, raioY * 0.5, 0, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Círculo superior direito
+            ctx.beginPath();
+            ctx.ellipse(centroX + raioX * 0.3, centroY - raioY * 0.2, raioX * 0.45, raioY * 0.5, 0, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Círculo superior central
+            ctx.beginPath();
+            ctx.ellipse(centroX, centroY - raioY * 0.3, raioX * 0.5, raioY * 0.5, 0, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Efeito fosco (meio transparente)
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+            ctx.beginPath();
+            ctx.ellipse(centroX, centroY, raioX * 0.65, raioY * 0.7, 0, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Resetar sombra
+            ctx.shadowBlur = 0;
+            
+            // Adicionar brilho
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
+            ctx.beginPath();
+            ctx.ellipse(centroX - 10, centroY - 10, 30, 25, 0, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // Função para desenhar a linha branca (fixa, sem piscar)
+        function desenharLinha() {
+            // Linha principal
+            ctx.beginPath();
+            ctx.moveTo(0, linhaY);
+            ctx.lineTo(largura, linhaY);
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            
+            // Efeito de brilho suave da linha
+            ctx.beginPath();
+            ctx.moveTo(0, linhaY);
+            ctx.lineTo(largura, linhaY);
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+            ctx.lineWidth = 8;
+            ctx.stroke();
+        }
+
+        // Função para criar partículas de colisão
+        function criarParticulas(x, y, char) {
+            const numParticulas = 8 + Math.floor(Math.random() * 5);
+            for (let i = 0; i < numParticulas; i++) {
+                const angulo = Math.random() * Math.PI * 2;
+                const velocidade = 2 + Math.random() * 4;
+                particulas.push({
+                    x: x,
+                    y: y,
+                    vx: Math.cos(angulo) * velocidade,
+                    vy: Math.sin(angulo) * velocidade - 3,
+                    vida: 1,
+                    tamanho: 3 + Math.random() * 5,
+                    char: char,
+                    rotacao: Math.random() * Math.PI * 2
+                });
+            }
+        }
+
+        // Função para atualizar e desenhar partículas
+        function atualizarParticulas() {
+            for (let i = 0; i < particulas.length; i++) {
+                const p = particulas[i];
+                
+                // Atualizar posição
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.2; // Gravidade
+                p.vx *= 0.98; // Atrito
+                p.vida -= 0.02;
+                p.rotacao += 0.1;
+                
+                // Desenhar partícula
+                ctx.save();
+                ctx.translate(p.x, p.y);
+                ctx.rotate(p.rotacao);
+                ctx.font = `${p.tamanho}px 'Courier New', monospace`;
+                ctx.fillStyle = `rgba(255, 255, 255, ${p.vida})`;
+                ctx.shadowBlur = 4;
+                ctx.shadowColor = 'rgba(255, 255, 255, 0.8)';
+                ctx.fillText(p.char, 0, 0);
+                ctx.restore();
+                
+                // Remover partículas mortas
+                if (p.vida <= 0 || p.y > altura + 50) {
+                    particulas.splice(i, 1);
+                    i--;
+                }
+            }
+            ctx.shadowBlur = 0;
+        }
+
+        // Função para criar uma nova letra
+        function criarLetra() {
+            const centroX = nuvemX + nuvemLargura / 2;
+            const fundoNuvem = nuvemY + nuvemAltura;
+            
+            // Posição aleatória dentro da nuvem
+            const offsetX = (Math.random() - 0.5) * nuvemLargura * 0.8;
+            const x = centroX + offsetX;
+            const y = fundoNuvem - 5;
+            
+            // Caractere aleatório
+            const char = caracteres[Math.floor(Math.random() * caracteres.length)];
+            
+            return {
+                x: x,
+                y: y,
+                char: char,
+                velocidade: 1.5 + Math.random() * 3,
+                tamanho: 16 + Math.random() * 10,
+                opacidade: 0.8 + Math.random() * 0.2,
+                colidiu: false
+            };
+        }
+
+        // Função para desenhar e atualizar as letras
+        function atualizarLetras(tempoAtual) {
+            // Criar novas letras
+            if (!ultimoTempoLetra) {
+                ultimoTempoLetra = tempoAtual;
+            }
+            
+            const tempoPassado = tempoAtual - ultimoTempoLetra;
+            const intervalo = 1000 / letrasPorSegundo;
+            
+            if (tempoPassado >= intervalo && letras.length < maxLetras) {
+                const quantasCriar = Math.min(
+                    Math.floor(tempoPassado / intervalo),
+                    maxLetras - letras.length
+                );
+                
+                for (let i = 0; i < quantasCriar; i++) {
+                    letras.push(criarLetra());
+                }
+                
+                ultimoTempoLetra = tempoAtual - (tempoPassado % intervalo);
+            }
+            
+            // Desenhar e atualizar cada letra
+            for (let i = 0; i < letras.length; i++) {
+                const letra = letras[i];
+                
+                // Verificar colisão com a linha
+                if (!letra.colidiu && letra.y + letra.tamanho/2 >= linhaY) {
+                    letra.colidiu = true;
+                    // Criar efeito de partículas na colisão
+                    criarParticulas(letra.x, linhaY, letra.char);
+                }
+                
+                // Calcular opacidade baseada na distância da linha
+                let opacidade = letra.opacidade;
+                const distanciaDaLinha = Math.abs(letra.y - linhaY);
+                if (distanciaDaLinha < 30 && !letra.colidiu) {
+                    opacidade = Math.max(0, letra.opacidade * (distanciaDaLinha / 30));
+                }
+                
+                // Se não colidiu, desenhar normalmente
+                if (!letra.colidiu) {
+                    ctx.font = `${letra.tamanho}px 'Courier New', monospace`;
+                    ctx.fillStyle = `rgba(255, 255, 255, ${opacidade})`;
+                    ctx.shadowBlur = 5;
+                    ctx.shadowColor = 'rgba(255, 255, 255, 0.5)';
+                    ctx.fillText(letra.char, letra.x, letra.y);
+                    
+                    // Mover a letra para baixo
+                    letra.y += letra.velocidade;
+                }
+                
+                // Remover letras que passaram da linha (já colidiram)
+                if (letra.colidiu || letra.y > linhaY + 100) {
+                    letras.splice(i, 1);
+                    i--;
+                }
+            }
+            
+            // Resetar sombra
+            ctx.shadowBlur = 0;
+        }
+
+        // Função principal de animação
+        function animar(tempoAtual) {
+            // Limpar canvas com fundo preto
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(0, 0, largura, altura);
+            
+            // Desenhar tudo
+            desenharNuvem();
+            desenharLinha();
+            atualizarLetras(tempoAtual);
+            atualizarParticulas();
+            
+            // Continuar a animação
+            requestAnimationFrame(animar);
+        }
+
+        // Redimensionar quando a janela mudar de tamanho
+        window.addEventListener('resize', () => {
+            redimensionar();
+            // Limpar letras e partículas ao redimensionar
+            letras = [];
+            particulas = [];
+            ultimoTempoLetra = 0;
+        });
+
+        // Iniciar tudo
+        redimensionar();
+        animar();
+        
+        console.log('AnimaÃ§Ã£o iniciada! Nuvem, letras e efeito de colisÃ£o funcionando!');
+    </script>
+</body>
+</html>
